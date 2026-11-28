@@ -75,9 +75,13 @@ def timing(c,sid=None):
     for r in a:r['next_check']='核当前建设、采购公告或中标状态；历史计划不是开放招标'
     return a
 def scan(w,c,i,version=None):
-    s=get_solution(w,i);p=s['profile'];dirs=p.get('directions',[])
-    if not dirs:return []
+    s=get_solution(w,i);p=s['profile'];dirs=list(p.get('directions',[]))
     vid=version or s['capability_id'];fits={}
+    if version is not None:
+        v=next((v for v in capabilities(w) if v['id']==int(version)),None)
+        if v is None:raise ValueError('技术版本不存在')
+        dirs=list(dict.fromkeys(dirs+v['directions']))
+    if not dirs:return []
     if vid:
         for r in match_market(w,c,vid):fits[(r['water_id'],r['direction'])]=r
     marks=','.join('?' for _ in dirs)
@@ -97,7 +101,7 @@ def scan(w,c,i,version=None):
         proc+=tags(r['destination'],{'废液外委':PROCESSES['废液外委']})
         overlap=[x for x in salt if x in p.get('salts',[])]
         current=[x for x in proc if x in p.get('existing_processes',[])]
-        reuse=tags(r['destination'],{'原料回收':('原料回用','作为原料','资源回收'),'产水回用':('补水','回用','零排放')})
+        reuse=tags(r['destination'],{'原料回收':('原料回用','作为原料','资源回收'),'产水回用':('补水','产水回用','淡水回用','中水回用'),'其他回用线索':('回用','零排放')})
         similar=case_similarity(c,sid,wid,p) if p.get('parameters') else {'similarity':None,'coverage':0,'target_count':0,'comparisons':[]}
         kind,hint=route(a)
         relation=relations.get(sid,'未标记')
@@ -112,10 +116,10 @@ def customer_queue(rows):
 def upgrades(w,c,i,old,new):
     before=scan(w,c,i,old);after=scan(w,c,i,new)
     def states(r):return {x['direction']:(x['fit'],x['reference_fit']) for x in r['technical']}
-    prev={(r['site_id'],r['water_id']):states(r) for r in before}
+    prev={(r['site_id'],r['water_id']):r for r in before};now={(r['site_id'],r['water_id']):r for r in after}
     out=[]
-    for r in after:
-        a=prev.get((r['site_id'],r['water_id']),{});b=states(r)
-        changes=[{'direction':k,'before':a.get(k,('unknown','unknown')),'after':v} for k,v in b.items() if a.get(k)!=v]
-        if changes:out.append(dict(r,changes=changes))
+    for key in sorted(prev.keys()|now.keys()):
+        a=states(prev[key]) if key in prev else {};b=states(now[key]) if key in now else {}
+        changes=[{'direction':k,'before':a.get(k,('not_scanned','unknown')),'after':b.get(k,('not_scanned','unknown'))} for k in sorted(a.keys()|b.keys()) if a.get(k)!=b.get(k)]
+        if changes:out.append(dict(now.get(key) or prev[key],changes=changes))
     return out

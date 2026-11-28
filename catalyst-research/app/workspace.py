@@ -7,9 +7,12 @@ DIRECTIONS={'high_salt','ammonia','metal_recovery','organic','evaporation','reus
 STAGES=('未联系','待确认','技术初筛','取样/小试','方案报价','项目推进','已成交','暂缓','关闭')
 SCOPES={'feed','permeate','concentrate','process','other'}
 BASES={'actual_verified','customer_disclosed','synthetic'}
+def workspace_root(filename=__file__):
+    root=Path(filename).resolve().parents[1]
+    return root.parent if root.name=='catalyst-research' and (root.parent/'.github').is_dir() else root
 def open_workspace(path):
     p=Path(path).resolve()
-    repo=Path(__file__).resolve().parents[2]
+    repo=workspace_root()
     if p.is_relative_to(repo):raise ValueError('工作区数据库必须在源码仓库外')
     p.parent.mkdir(parents=True,exist_ok=True)
     c=sqlite3.connect(p);c.row_factory=sqlite3.Row

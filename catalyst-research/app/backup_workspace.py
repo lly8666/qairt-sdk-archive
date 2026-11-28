@@ -1,10 +1,11 @@
 """Copy a consistent local workspace snapshot. Keep backups outside the source repository."""
 import sqlite3,argparse
 from pathlib import Path
+from workspace import workspace_root
 def backup(source,target):
     source=Path(source).resolve();target=Path(target).resolve()
     if not source.is_file():raise ValueError('工作区不存在')
-    if target.exists() or target.is_relative_to(Path(__file__).resolve().parents[2]):raise ValueError('备份必须为仓库外的新文件')
+    if target.exists() or target.is_relative_to(workspace_root()):raise ValueError('备份必须为仓库外的新文件')
     target.parent.mkdir(parents=True,exist_ok=True)
     with sqlite3.connect(str(source)) as a,sqlite3.connect(str(target)) as b:
         a.backup(b)
