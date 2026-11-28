@@ -26,6 +26,8 @@ def open_workspace(path):
     init(c)
     from product import init_cases
     init_cases(c)
+    from solutions import init_solutions
+    init_solutions(c)
     c.commit()
     return c
 def records(c,q,p=()):return [dict(r) for r in c.execute(q,p)]

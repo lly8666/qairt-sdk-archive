@@ -11,6 +11,7 @@ from projects import set_relationship,create_project,advance,save_sample,save_tr
 from practical import sales_list,sales_csv,gaps,templates,management,scenarios
 from product import brief,diagrams,stream_profile,cases,save_case,similar_cases
 from decision import action_cards,report,cost_compare
+from solutions import solutions,save_solution,get_solution,scan,customer_queue,compare_cost,timing,upgrades,SALTS,PROCESSES,COSTS
 ROOT=Path(__file__).resolve().parent
 def browse(c,q='',province='',direction='',owner='',queue='',limit=40,offset=0,prefer_private=True,prefer_channels=True):
     where=[];args=[]
@@ -93,6 +94,8 @@ def make_handler(database,workspace=None):
                                 r['relationship']=relations.get(r['site_id'],'未标记')
                         return self.answer(a)
                     if u.path=='/work/report':return self.send(200,report(c,get('id')).encode('utf-8'),'text/plain; charset=utf-8')
+                    if u.path=='/work/timing':return self.answer(timing(c,get('id') or None))
+                    if u.path=='/work/solution-options':return self.answer({'salts':list(SALTS),'processes':list(PROCESSES),'costs':COSTS})
                     if u.path=='/work/brief':return self.answer(brief(c,get('id')))
                     if u.path=='/work/diagrams':return self.answer(diagrams(c,get('id')))
                     if u.path=='/work/stream':return self.answer(stream_profile(c,get('site_id'),get('water_id')))
@@ -108,6 +111,10 @@ def make_handler(database,workspace=None):
                         return self.answer(d)
                     if not workspace:return self.answer({'error':'workspace not configured'},403)
                     with open_workspace(workspace) as w:
+                        if u.path=='/work/solutions':return self.answer(solutions(w))
+                        if u.path=='/work/solution-scan':
+                            a=scan(w,c,get('id'),get('version') or None);return self.answer({'streams':a,'customers':customer_queue(a)})
+                        if u.path=='/work/solution-upgrades':return self.answer(upgrades(w,c,get('id'),get('old'),get('new')))
                         if u.path=='/work/cases':return self.answer(cases(w))
                         if u.path=='/work/similar':return self.answer(similar_cases(w,c,get('id')))
                         if u.path=='/work/projects':return self.answer(list_projects(w,c,get('site_id')))
@@ -131,6 +138,8 @@ def make_handler(database,workspace=None):
             try:
                 x=json.loads(self.rfile.read(int(self.headers.get('Content-Length','0'))))
                 with open_workspace(workspace) as w,connect(database) as c:
+                    if self.path=='/work/solutions':return self.answer(save_solution(w,c,x),201)
+                    if self.path=='/work/solution-cost':return self.answer(compare_cost(get_solution(w,x['id'])['profile'],x))
                     if self.path=='/work/case-cost':
                         r=next((v for v in cases(w) if v['id']==int(x['id'])),None)
                         if not r:raise ValueError('案例不存在')
