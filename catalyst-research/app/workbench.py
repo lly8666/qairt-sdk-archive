@@ -12,6 +12,7 @@ from practical import sales_list,sales_csv,gaps,templates,management,scenarios
 from product import brief,diagrams,stream_profile,cases,save_case,similar_cases
 from decision import action_cards,report,cost_compare
 from solutions import solutions,save_solution,get_solution,scan,customer_queue,compare_cost,timing,upgrades,SALTS,PROCESSES,COSTS
+from development import salt_leads,review_cards,handoff,export_reviews
 ROOT=Path(__file__).resolve().parent
 def browse(c,q='',province='',direction='',owner='',queue='',limit=40,offset=0,prefer_private=True,prefer_channels=True):
     where=[];args=[]
@@ -94,6 +95,13 @@ def make_handler(database,workspace=None):
                                 r['relationship']=relations.get(r['site_id'],'未标记')
                         return self.answer(a)
                     if u.path=='/work/report':return self.send(200,report(c,get('id')).encode('utf-8'),'text/plain; charset=utf-8')
+                    if u.path=='/work/salt-leads':return self.answer(salt_leads(c,get('salts','硝酸钠').split(',')))
+                    if u.path=='/work/review-export':return self.send(200,('\ufeff'+export_reviews(c)).encode('utf-8'),'text/csv; charset=utf-8')
+                    if u.path=='/work/development-reviews':
+                        w=open_workspace(workspace) if workspace else None
+                        try:return self.answer(review_cards(c,w))
+                        finally:
+                            if w is not None:w.close()
                     if u.path=='/work/timing':return self.answer(timing(c,get('id') or None))
                     if u.path=='/work/solution-options':return self.answer({'salts':list(SALTS),'processes':list(PROCESSES),'costs':COSTS})
                     if u.path=='/work/brief':return self.answer(brief(c,get('id')))
@@ -138,6 +146,7 @@ def make_handler(database,workspace=None):
             try:
                 x=json.loads(self.rfile.read(int(self.headers.get('Content-Length','0'))))
                 with open_workspace(workspace) as w,connect(database) as c:
+                    if self.path=='/work/review-handoff':return self.answer(handoff(w,c,x),201)
                     if self.path=='/work/solutions':return self.answer(save_solution(w,c,x),201)
                     if self.path=='/work/solution-cost':return self.answer(compare_cost(get_solution(w,x['id'])['profile'],x))
                     if self.path=='/work/case-cost':
