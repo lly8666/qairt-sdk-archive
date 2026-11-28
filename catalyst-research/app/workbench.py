@@ -13,6 +13,7 @@ from product import brief,diagrams,stream_profile,cases,save_case,similar_cases
 from decision import action_cards,report,cost_compare
 from solutions import solutions,save_solution,get_solution,scan,customer_queue,compare_cost,timing,upgrades,SALTS,PROCESSES,COSTS
 from development import salt_leads,review_cards,handoff,export_reviews
+from market_pools import market_pools,pool_csv,pool_handoff,LABELS
 ROOT=Path(__file__).resolve().parent
 def browse(c,q='',province='',direction='',owner='',queue='',limit=40,offset=0,prefer_private=True,prefer_channels=True):
     where=[];args=[]
@@ -95,6 +96,14 @@ def make_handler(database,workspace=None):
                                 r['relationship']=relations.get(r['site_id'],'未标记')
                         return self.answer(a)
                     if u.path=='/work/report':return self.send(200,report(c,get('id')).encode('utf-8'),'text/plain; charset=utf-8')
+                    if u.path in ('/work/market-pools','/work/pool-export'):
+                        w=open_workspace(workspace) if workspace else None
+                        try:
+                            r=market_pools(c,w,get('salt','硝酸钠'),get('solution') or None)
+                            if u.path=='/work/pool-export':return self.send(200,('\ufeff'+pool_csv(r,get('category'))).encode('utf-8'),'text/csv; charset=utf-8')
+                            return self.answer(r)
+                        finally:
+                            if w is not None:w.close()
                     if u.path=='/work/salt-leads':return self.answer(salt_leads(c,get('salts','硝酸钠').split(',')))
                     if u.path=='/work/review-export':return self.send(200,('\ufeff'+export_reviews(c)).encode('utf-8'),'text/csv; charset=utf-8')
                     if u.path=='/work/development-reviews':
@@ -146,6 +155,7 @@ def make_handler(database,workspace=None):
             try:
                 x=json.loads(self.rfile.read(int(self.headers.get('Content-Length','0'))))
                 with open_workspace(workspace) as w,connect(database) as c:
+                    if self.path=='/work/pool-handoff':return self.answer(pool_handoff(w,c,x),201)
                     if self.path=='/work/review-handoff':return self.answer(handoff(w,c,x),201)
                     if self.path=='/work/solutions':return self.answer(save_solution(w,c,x),201)
                     if self.path=='/work/solution-cost':return self.answer(compare_cost(get_solution(w,x['id'])['profile'],x))
