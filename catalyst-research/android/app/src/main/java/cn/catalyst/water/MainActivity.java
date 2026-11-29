@@ -11,7 +11,8 @@ import android.view.*;
 import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
 import java.io.*;
-import java.net.*;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.UUID;
 
 public class MainActivity extends Activity {

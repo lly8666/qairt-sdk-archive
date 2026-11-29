@@ -33,6 +33,15 @@ jobs:
           python catalyst-research/android/test_mobile.py
           python -c "from pathlib import Path; p=Path('catalyst-research/android/app/src/main/assets/workbench.html'); Path('/tmp/mobile.js').write_text(p.read_text().split('<script>',1)[1].split('</script>',1)[0])"
           node --check /tmp/mobile.js
+      - name: Upload generated UI for viewport testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: catalyst-android-ui-preview
+          path: |
+            catalyst-research/android/app/src/main/assets/workbench.html
+            catalyst-research/android/mobile_server.py
+          if-no-files-found: error
+          retention-days: 7
       - name: Assemble signed trial APK
         working-directory: catalyst-research/android
         run: |
