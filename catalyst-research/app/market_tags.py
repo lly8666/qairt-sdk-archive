@@ -2,7 +2,7 @@
 import csv,io
 from collections import defaultdict
 from workspace import records,match_market
-GROUPS=['水样类型','盐种','污染物','产生环节','现有工艺','推广方向','研发方向','产品工艺','商务条件','资料条件','版本匹配']
+GROUPS=['水样类型','盐种','污染物','产生环节','现有工艺','推广方向','研发方向','产品工艺','商务条件','资料条件','水量级别','运行形态','浓度区间','经济价值','改造方式','技术难点','推广阶段','版本匹配']
 DIRECTION_TAGS={'high_salt':'高盐膜浓缩','ammonia':'盐氨协同分离','metal_recovery':'金属资源回收','organic':'有机废水预处理与减量','evaporation':'蒸发负荷替代','reuse':'清洗水回用','external_disposal':'废液减量降本','membrane_optimization':'现有膜升级'}
 def all_tags(c,w=None,version=None):
     out=defaultdict(list)
@@ -27,9 +27,15 @@ def all_tags(c,w=None,version=None):
                 if r.get('reference_fit')=='reference_candidate':add(sid,'本版本公开参数参考','资料支持')
                 if r.get('reference_fit') in ('reference_outside','reference_conflict'):add(sid,'本版本公开超限/冲突','资料支持')
     return out
-def search(c,w=None,selected=(),mode='all',basis='all',q='',province='',version=None):
+def search(c,w=None,selected=(),mode='all',basis='all',q='',province='',version=None,stream_mode=False):
     tags=all_tags(c,w,version)
     chosen=set(selected)
+    stream_keys=defaultdict(set)
+    if stream_mode:
+        for r in records(c,'SELECT site_id,water_id,tag_group,tag_name FROM v_market_stream_tags'):
+            stream_keys[(r['site_id'],r['water_id'])].add(r['tag_group']+' / '+r['tag_name'])
+    by_site=defaultdict(list)
+    for (sid,wid),keys in stream_keys.items():by_site[sid].append((wid,keys))
     counts=defaultdict(lambda:{'supported':0,'inferred':0,'internal':0})
     items=[]
     for s in records(c,'SELECT site_id,name,province,city,category,subject_scope,usable_channels,seed_count,water_count FROM v_workbench_sales_scope ORDER BY seed_count DESC,usable_channels DESC,site_id'):
@@ -39,6 +45,11 @@ def search(c,w=None,selected=(),mode='all',basis='all',q='',province='',version=
         shown=[t for t in a if basis!='supported' or t['basis']!='工艺推测']
         keys={t['tag_group']+' / '+t['tag_name'] for t in shown}
         if chosen and not (chosen<=keys if mode=='all' else chosen&keys):continue
+        if stream_mode and chosen:
+            # Business and company-level filters stay on the site; technical filters intersect on one record.
+            technical={k for k in chosen if k.split(' / ',1)[0] in ('水样类型','盐种','污染物','产生环节','现有工艺','水量级别','浓度区间','技术难点','推广方向','改造方式','经济价值','研发方向')}
+            if technical and not any(technical<=ks if mode=='all' else technical&ks for _,ks in by_site[sid]):continue
+            s['matched_water_ids']=[wid for wid,ks in by_site[sid] if (technical<=ks if mode=='all' else technical&ks)] if technical else []
         for t in shown:
             key=t['tag_group']+' / '+t['tag_name'];counts[key][{'资料支持':'supported','工艺推测':'inferred','内部记录':'internal'}[t['basis']]]+=1
         s['tags']=shown;items.append(s)

@@ -79,7 +79,7 @@ def make_handler(database,workspace=None):
                     if u.path in ('/work/tag-search','/work/tag-export'):
                         w=open_workspace(workspace) if workspace else None
                         try:
-                            result=tag_search(c,w,a.get('tag',[]),get('mode','all'),get('basis','all'),get('q'),get('province'),get('version') or None)
+                            result=tag_search(c,w,a.get('tag',[]),get('mode','all'),get('basis','all'),get('q'),get('province'),get('version') or None,get('scope')=='stream')
                             if u.path=='/work/tag-export':return self.send(200,('\ufeff'+tag_csv(result)).encode('utf-8'),'text/csv; charset=utf-8')
                             return self.answer(result)
                         finally:
