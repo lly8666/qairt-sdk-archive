@@ -32,7 +32,8 @@ def search(c,w=None,selected=(),mode='all',basis='all',q='',province='',version=
     chosen=set(selected)
     stream_keys=defaultdict(set)
     if stream_mode:
-        for r in records(c,'SELECT site_id,water_id,tag_group,tag_name FROM v_market_stream_tags'):
+        for r in records(c,'SELECT site_id,water_id,tag_group,tag_name,basis FROM v_market_stream_tags'):
+            if basis=='supported' and r['basis']=='工艺推测':continue
             stream_keys[(r['site_id'],r['water_id'])].add(r['tag_group']+' / '+r['tag_name'])
     by_site=defaultdict(list)
     for (sid,wid),keys in stream_keys.items():by_site[sid].append((wid,keys))
@@ -48,8 +49,9 @@ def search(c,w=None,selected=(),mode='all',basis='all',q='',province='',version=
         if stream_mode and chosen:
             # Business and company-level filters stay on the site; technical filters intersect on one record.
             technical={k for k in chosen if k.split(' / ',1)[0] in ('水样类型','盐种','污染物','产生环节','现有工艺','水量级别','浓度区间','技术难点','推广方向','改造方式','经济价值','研发方向')}
-            if technical and not any(technical<=ks if mode=='all' else technical&ks for _,ks in by_site[sid]):continue
-            s['matched_water_ids']=[wid for wid,ks in by_site[sid] if (technical<=ks if mode=='all' else technical&ks)] if technical else []
+            matched=[wid for wid,ks in by_site[sid] if (technical<=ks if mode=='all' else technical&ks)] if technical else []
+            if technical and not matched and (mode=='all' or not ((chosen-technical)&keys)):continue
+            s['matched_water_ids']=matched
         for t in shown:
             key=t['tag_group']+' / '+t['tag_name'];counts[key][{'资料支持':'supported','工艺推测':'inferred','内部记录':'internal'}[t['basis']]]+=1
         s['tags']=shown;items.append(s)
@@ -59,10 +61,10 @@ def search(c,w=None,selected=(),mode='all',basis='all',q='',province='',version=
 def evidence(c,sid):
     return records(c,'SELECT a.*,w.stream,w.stage,s.url AS source_url FROM market_tag_assignments a LEFT JOIN wastewater w USING(water_id) LEFT JOIN sources s ON s.source_id=a.source_id WHERE a.site_id=? ORDER BY a.tag_group,a.tag_name,a.basis,a.water_id,a.assignment_id',(sid,))
 def export_csv(result):
-    f=io.StringIO();cols=['site_id','name','province','city','category','subject_scope','usable_channels','water_count']+GROUPS
+    f=io.StringIO();cols=['site_id','name','province','city','category','subject_scope','usable_channels','water_count','matched_water_ids']+GROUPS
     writer=csv.DictWriter(f,fieldnames=cols,extrasaction='ignore');writer.writeheader()
     for s in result['items']:
-        row=dict(s)
+        row=dict(s,matched_water_ids='；'.join(s.get('matched_water_ids',[])))
         for g in GROUPS:row[g]='；'.join(t['tag_name']+('（推测）' if t['basis']=='工艺推测' else '') for t in s['tags'] if t['tag_group']==g)
         writer.writerow(row)
     return f.getvalue()
