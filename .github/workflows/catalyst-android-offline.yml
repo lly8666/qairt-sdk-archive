@@ -1,0 +1,49 @@
+name: Catalyst offline Android APK
+on:
+  push:
+    branches: [catalyst-wastewater]
+    paths: ['catalyst-research/android/**', '.github/workflows/catalyst-android-offline.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/catalyst-wastewater'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: catalyst-research
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Build full database and Android assets
+        run: |
+          python catalyst-research/build.py /tmp/catalyst.sqlite
+          python catalyst-research/android/prepare.py /tmp/catalyst.sqlite
+          python catalyst-research/android/test_mobile.py
+          python -c "from pathlib import Path; p=Path('catalyst-research/android/app/src/main/assets/workbench.html'); Path('/tmp/mobile.js').write_text(p.read_text().split('<script>',1)[1].split('</script>',1)[0])"
+          node --check /tmp/mobile.js
+      - name: Assemble signed trial APK
+        working-directory: catalyst-research/android
+        run: |
+          gradle :app:assembleDebug --no-daemon
+          mkdir -p /tmp/android-release
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/android-release/CatalystWater-117.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose /tmp/android-release/CatalystWater-117.apk
+          sha256sum /tmp/android-release/CatalystWater-117.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catalyst-offline-apk
+          path: /tmp/android-release/CatalystWater-117.apk
+          if-no-files-found: error
+          retention-days: 14
