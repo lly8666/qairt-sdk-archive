@@ -17,6 +17,8 @@ h=h.replace("if(page==='tags')return tagsPage();","if(page==='tags')return mobil
 h=h.replace("tab('证据',()=>showRows(panel,x.sources", "tab('全部标签',()=>mobileCustomerTags(panel,siteId));tab('全部资料',()=>mobileCatalog(panel,siteId));tab('证据',()=>showRows(panel,x.sources")
 h=h.replace("tab('水质测点',async()=>{const m=await get('/api/metrics',{id:siteId,limit:100,offset:0});if(n!==serial)return;note(panel,'水质指标 '+m.total+' 条，最多显示100条。');showRows(panel,m.items,['point','metric','value_num','value_text','unit','result_kind','period','source_id'])});","tab('水质测点',()=>mobileCatalog(panel,siteId).then(()=>{const s=panel.querySelector('select');s.value='water_metrics';s.dispatchEvent(new Event('change'))}));")
 h=h.replace("node('strong',k+'：',l)","node('strong',(columnLabels[k]||k)+'：',l)")
+h=h.replace("drawGraph(body,r.graph);","mobileGraph(body,r.graph);")
+assert "mobileGraph(body,r.graph)" in h
 h=h.replace("</script></html>",(root/'mobile_ui.js').read_text()+"\n</script></html>")
 assert 'return mobileMarket()' in h and "tab('全部资料'" in h
 (assets/'workbench.html').write_text(h)

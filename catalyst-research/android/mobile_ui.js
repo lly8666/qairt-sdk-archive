@@ -1,10 +1,10 @@
 
 let mobileDetail=null,mobileListScroll=0;
-const marketState={q:'',province:'',basis:'all',mode:'all',scope:'site',version:'',selected:new Set(),group:'盐种',page:0,site:''};
+const marketState={q:'',province:'',basis:'all',mode:'all',scope:'site',version:'',selected:new Set(),group:'盐种',page:0,site:'',enterprise:{subject:'',owner:'',product:'',channel:'',relationship:'',opportunity:'',data_depth:'',sort:''}};
 const navGroups=[['home','⌂\n首页',['home']],['tags','⌕\n市场',['tags','business','tech','pools','cards','timing','review']],['capability','◇\n技术',['capability','solutions','cases','economics','scenarios']],['projects','✓\n项目',['projects','tasks','action','management']],['library','▤\n资料',['library','market']]];
 function mobileNav(){const n=$('nav');n.replaceChildren();for(const [k,t,a] of navGroups)button(n,t,()=>open(k),a.includes(role)?'active':'')}
 function mobileSubnav(page){const menus={projects:[['项目','projects'],['开发跟进','action'],['待办','tasks'],['管理概览','management']],capability:[['技术版本','capability'],['完整方案','solutions'],['工程案例','cases'],['经济测算','economics'],['三情景','scenarios']]};for(const menu of Object.values(menus)){if(menu.some(x=>x[1]===page)){const r=node('div',null,main,'mobile-subnav');for(const [n,k] of menu)button(r,n,()=>open(k),page===k?'active':'');break}}}
-function mobileBack(){if(mobileDetail&&mobileDetail.isConnected&&mobileDetail.classList.contains('visible')){mobileDetail.classList.remove('visible');mobileDetail.parentElement.classList.remove('has-detail');marketState.site='';mobileDetail.replaceChildren();note(mobileDetail,'选择企业，查看完整技术商务档案。');return true}if(role!=='home'){open('home');return true}return false}
+function mobileBack(){if(diagramOverlay){closeDiagram();return true}if(mobileDetail&&mobileDetail.isConnected&&mobileDetail.classList.contains('visible')){mobileDetail.classList.remove('visible');mobileDetail.parentElement.classList.remove('has-detail');marketState.site='';mobileDetail.replaceChildren();note(mobileDetail,'选择企业，查看完整技术商务档案。');return true}if(role!=='home'){open('home');return true}return false}
 function mobileLink(p,title,desc,fn){const b=button(p,title,fn);node('small',desc,b);return b}
 function mobileHome(){
     $('mode').textContent='离线数据库 117 · 私有工作区';
@@ -23,12 +23,28 @@ async function mobileMarket(){
     const grid=node('div',null,f,'formgrid'),basis=select(grid,'标签来源',[['all','全部'],['inferred','合理推测'],['supported','实例基本确定']]),province=select(grid,'地区',[['','全国'],...stats.provinces.map(x=>[x.province,x.province])]),scope=select(grid,'范围',[['site','企业级'],['stream','同一原始流股']]),mode=select(grid,'组合',[['all','全部满足'],['any','任一满足']]);
     const vs=await get('/work/capabilities');if(role!=='tags')return;const ver=select(f,'技术版本',[['','全部市场'],...vs.map(v=>[String(v.id),v.module+' V'+v.version])]);
     for(const [a,k] of [[basis,'basis'],[province,'province'],[scope,'scope'],[mode,'mode'],[ver,'version']])a.value=marketState[k];
+    const ent=node('details',null,f,'enterprise-filters');ent.open=Object.entries(marketState.enterprise).some(([k,v])=>k!=='sort'&&v);const entTitle=node('summary','企业筛选',ent);
+    const eg=node('div',null,ent,'formgrid');
+    const ownersCN={private_controlled:'民企',central_state_controlled:'央企',local_state_controlled:'地方国企',foreign_controlled:'外资',mixed_control_unclear:'混合控制待核',other:'其他',unknown:'所有制待核'};
+    const controls={
+      subject:select(eg,'主体类型',[['','全部'],['facility_scope','生产基地 / 厂区'],['project_scope','建设 / 技改项目'],['candidate','候选主体'],['organization','集团 / 法人'],['research','研发主体'],['inactive','退出 / 停止']]),
+      owner:select(eg,'企业所有制',[['','全部'],...Object.entries(ownersCN)]),
+      product:select(eg,'产品 / 工艺族（含推测）',[['','全部'],...['金属盐制备/共沉淀','分子筛/载体合成','SCR催化剂制造/再生','废催化剂回收/再生','贵金属催化/湿法精炼','有机合成/配体催化','煤化工/无机催化','载体涂覆/装配','功能材料/载体','含氟化工催化','干法/机械/经营路线'].map(x=>[x,x])]),
+      channel:select(eg,'公开工作入口',[['','不限'],['yes','已有工作入口'],['no','待寻找入口']]),
+      relationship:select(eg,'客户关系（本机）',[['','不限'],['unserved','排除已服务'],['潜在客户','潜在客户'],['已服务客户','已服务客户'],['合作伙伴','合作伙伴'],['暂缓','暂缓'],['未标记','未标记']]),
+      opportunity:select(eg,'开发时机',[['','不限'],['seed','历史重点客户'],['expansion','扩建 / 技改线索'],['procurement','采购历史 / 计划']]),
+      data_depth:select(eg,'资料深度',[['','不限'],['water','有废水记录'],['metric','有水质指标'],['cost','有经济费用'],['no_water','无废水记录']]),
+      sort:select(eg,'排序',[['','重点与渠道优先'],['water','废水记录最多'],['metric','水质指标最多'],['channel','工作入口最多'],['name','企业名称']])
+    };
+    for(const [k,a] of Object.entries(controls))a.value=marketState.enterprise[k]||'';
+    note(ent,'企业条件同时满足，不受标签 AND/OR 或来源档影响。所有制优先法人、其次集团；采购为历史或计划线索。');
+    button(ent,'重置企业条件',()=>{for(const a of Object.values(controls))a.value='';load(true)});
     const chips=node('div',null,f,'row'),facetArea=node('details',null,f);facetArea.open=false;node('summary','选择盐种 / 水样 / 工艺等标签',facetArea);const groups=node('div',null,facetArea),choices=node('div',null,facetArea,'row facets');
     const status=node('div',null,main,'row'),split=node('div',null,main,'market-split'),list=node('section',null,split,'market-list'),detail=node('section',null,split,'market-detail');mobileDetail=detail;note(detail,'选择企业，查看完整技术商务档案。');
     let options=[],data=null,active=null,seq=0;
-    function params(){const p=new URLSearchParams({q:marketState.q,province:marketState.province,basis:marketState.basis,mode:marketState.mode,scope:marketState.scope,version:marketState.version});for(const k of marketState.selected)p.append('tag',k);return p}
+    function params(){const p=new URLSearchParams({q:marketState.q,province:marketState.province,basis:marketState.basis,mode:marketState.mode,scope:marketState.scope,version:marketState.version,...marketState.enterprise});for(const k of marketState.selected)p.append('tag',k);return p}
     async function load(reset=false){
-        const n=++seq;Object.assign(marketState,{q:q.value,province:province.value,basis:basis.value,mode:mode.value,scope:scope.value,version:ver.value});if(reset)marketState.page=0;
+        const n=++seq;Object.assign(marketState,{q:q.value,province:province.value,basis:basis.value,mode:mode.value,scope:scope.value,version:ver.value});for(const [k,a] of Object.entries(controls))marketState.enterprise[k]=a.value;entTitle.textContent='企业筛选 · '+Object.entries(marketState.enterprise).filter(([k,v])=>k!=='sort'&&v).length+' 项';if(reset){marketState.page=0;marketState.site='';split.classList.remove('has-detail');detail.classList.remove('visible');detail.replaceChildren();note(detail,'选择企业，查看完整技术商务档案。');}
         const p=params();status.replaceChildren();note(status,'筛选中…');
         try{const z=await get('/work/tag-search',p);if(n!==seq||role!=='tags')return;data=z;
             const all=await get('/work/tag-search',{version:ver.value,basis:basis.value});if(n!==seq||role!=='tags')return;options=all.facets;
@@ -37,12 +53,12 @@ async function mobileMarket(){
             status.replaceChildren();node('strong',data.total+' 个主体',status);button(status,'导出当前筛选',()=>exportMobile('/work/tag-export?'+p,'市场筛选.csv'));render();
         }catch(e){status.textContent=e.message}
     }
-    function render(){list.replaceChildren();const start=marketState.page*25;for(const s of data.items.slice(start,start+25)){const b=node('article',null,list,'market-card');if(s.site_id===marketState.site)b.classList.add('selected');node('h3',s.name,b);note(b,[s.province,s.category,s.water_count+'条废水','公开入口 '+s.usable_channels].filter(Boolean).join(' · '));const relevant=s.tags.filter(t=>marketState.selected.has(t.tag_group+' / '+t.tag_name)),base=s.tags.filter(t=>['盐种','水样类型','推广阶段','版本匹配'].includes(t.tag_group));const unique=new Map([...relevant,...base].map(t=>[t.tag_group+' / '+t.tag_name,t]));for(const t of [...unique.values()].slice(0,9))sourceTag(b,t);if(s.matched_water_ids?.length)note(b,'同股命中 '+s.matched_water_ids.join('、'));b.tabIndex=0;b.setAttribute('role','button');b.onclick=()=>openCustomer(s,b);b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openCustomer(s,b)}}}
-        if(!data.total)node('div','没有符合条件的主体，尝试取消一个标签。',list,'empty');
-        const pag=node('div',null,list,'row');const prev=button(pag,'上一页',()=>{marketState.page--;render();list.scrollTop=0});prev.disabled=marketState.page===0;node('span',(start+1)+'–'+Math.min(start+25,data.total)+' / '+data.total,pag,'page-counter');const next=button(pag,'下一页',()=>{marketState.page++;render();list.scrollTop=0});next.disabled=start+25>=data.total;
+    function render(){list.replaceChildren();const start=marketState.page*25;for(const s of data.items.slice(start,start+25)){const b=node('article',null,list,'market-card');if(s.site_id===marketState.site)b.classList.add('selected');node('h3',s.name,b);note(b,[s.province,s.category,s.water_count+'条废水','公开入口 '+s.usable_channels,(s.ownership||[]).map(x=>ownersCN[x]||x).join('、')+(s.ownership?.length?'（'+s.ownership_scope+'）':'所有制待核'),s.relationship].filter(Boolean).join(' · '));const relevant=s.tags.filter(t=>marketState.selected.has(t.tag_group+' / '+t.tag_name)),base=s.tags.filter(t=>['盐种','水样类型','推广阶段','版本匹配'].includes(t.tag_group));const unique=new Map([...relevant,...base].map(t=>[t.tag_group+' / '+t.tag_name,t]));for(const t of [...unique.values()].slice(0,9))sourceTag(b,t);if(s.matched_water_ids?.length)note(b,'同股命中 '+s.matched_water_ids.join('、'));b.tabIndex=0;b.setAttribute('role','button');b.onclick=()=>openCustomer(s,b);b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openCustomer(s,b)}}}
+        if(!data.total)node('div','没有符合条件的主体，尝试取消一个标签或企业条件。',list,'empty');
+        const pag=node('div',null,list,'row');const prev=button(pag,'上一页',()=>{marketState.page--;render();list.scrollTop=0});prev.disabled=marketState.page===0;node('span',(data.total?start+1:0)+'–'+Math.min(start+25,data.total)+' / '+data.total,pag,'page-counter');const next=button(pag,'下一页',()=>{marketState.page++;render();list.scrollTop=0});next.disabled=start+25>=data.total;
     }
     async function openCustomer(s,b){marketState.site=s.site_id;list.querySelectorAll('.selected').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');split.classList.add('has-detail');detail.classList.add('visible');detail.replaceChildren();button(detail,'‹ 返回市场列表',()=>mobileBack(),'detail-back');const content=node('div',null,detail);await show(s.site_id,content);detail.scrollTop=0;if(innerWidth<600)window.scrollTo(0,0)}
-    for(const a of [basis,province,scope,mode,ver])a.onchange=()=>load(true);await load();
+    for(const a of [basis,province,scope,mode,ver,...Object.values(controls)])a.onchange=()=>load(true);await load();
 }
 function exportMobile(path,name){if(window.WaterAndroid)WaterAndroid.exportFile(path,name);else{const a=node('a',null,document.body);a.href=path;a.download=name;a.click();a.remove()}}
 const tableLabels={sites:'企业与项目主体',sources:'公开证据来源',site_sources:'企业证据映射',capacity:'产品及产能',wastewater:'废水原始记录',projects:'建设及技改项目',water_metrics:'全部水质指标',water_economics:'费用与收益',process_diagrams:'全部工艺图（含历史）',process_diagram_evidence:'工艺图证据',membrane_units:'膜设备',membrane_reviews:'膜技术审查',membrane_retrofits:'膜改造分析',business_contacts:'公开联系渠道',market_tag_assignments:'所有标签依据',v_market_subject_tags:'企业多标签',v_market_stream_tags:'流股多标签',v_market_tag_evidence:'标签有效来源',market_procurement_observations:'采购观察',market_ownership_observations:'所有制观察',market_entities:'标准化主体',market_salt_chemistry:'盐种与离子组成',market_salt_route_rules:'生产路线推测规则',evidence_notes:'研究证据笔记'};
@@ -62,4 +78,47 @@ async function mobileCustomerTags(parent,sid){
     const groups=new Map();for(const t of d.tags||[]){if(!groups.has(t.tag_group))groups.set(t.tag_group,[]);groups.get(t.tag_group).push(t)}
     for(const [g,a] of groups){const b=node('div',null,parent,'panel');node('h3',g,b);for(const t of a){t.source_label=t.supported_count&&t.inferred_count?'实例基本确定＋合理推测':t.inferred_count?'合理推测':'实例基本确定';sourceTag(b,t)}}
     button(parent,'查看全部标签原始依据',()=>{const p=node('div',null,parent);mobileCatalog(p,sid,'v_market_tag_evidence')});
+}
+
+let diagramOverlay=null,diagramClose=null;
+function closeDiagram(){if(diagramClose)diagramClose()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&diagramOverlay){e.preventDefault();closeDiagram()}});
+function mobileGraph(parent,g){
+    const shell=node('section',null,parent,'diagram-shell'),bar=node('div',null,shell,'diagram-toolbar');
+    const view=node('div',null,shell,'diagram-viewport'),canvas=node('div',null,view,'diagram-canvas');
+    drawGraph(canvas,g);
+    const svg=canvas.querySelector('svg'),size=svg.viewBox.baseVal,W=size.width,H=size.height;
+    canvas.replaceChildren(svg);svg.style.cssText='display:block;width:'+W+'px;height:'+H+'px;max-width:none;max-height:none;pointer-events:none';
+    canvas.style.width=W+'px';canvas.style.height=H+'px';
+    let scale=1,x=0,y=0,fitMode=true,oldWidth=0,oldHeight=0,ready=false;
+    const pointers=new Map();
+    const label=node('span','',bar,'diagram-scale');
+    function dims(){return [view.clientWidth,view.clientHeight]}
+    function fitScale(){const [w,h]=dims();return Math.min((w-18)/W,(h-18)/H,1)}
+    function paint(){canvas.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')';label.textContent=Math.round(scale*100)+'%'}
+    function fit(){const [w,h]=dims();if(w<20||h<20)return;scale=fitScale();x=(w-W*scale)/2;y=(h-H*scale)/2;fitMode=true;oldWidth=w;oldHeight=h;ready=true;paint()}
+    function zoom(factor,cx,cy){const [w,h]=dims();if(!ready)return;const next=Math.max(fitScale()*.5,Math.min(Math.max(4,fitScale()*12),scale*factor)),r=next/scale;cx=cx??w/2;cy=cy??h/2;x=cx-(cx-x)*r;y=cy-(cy-y)*r;scale=next;fitMode=false;paint()}
+    function relative(e){const r=view.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
+    function gesture(){const a=[...pointers.values()];if(a.length>=2)return {x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)};return a[0]}
+    view.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;pointers.set(e.pointerId,relative(e));view.setPointerCapture(e.pointerId);e.preventDefault()});
+    view.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;const before=gesture();pointers.set(e.pointerId,relative(e));const after=gesture();if(before.d&&after.d)zoom(after.d/before.d,before.x,before.y);x+=after.x-before.x;y+=after.y-before.y;fitMode=false;paint()});
+    for(const name of ['pointerup','pointercancel','lostpointercapture'])view.addEventListener(name,e=>pointers.delete(e.pointerId));
+    view.addEventListener('wheel',e=>{e.preventDefault();const p=relative(e);zoom(Math.exp(-e.deltaY*.002),p.x,p.y)},{passive:false});
+    view.addEventListener('dblclick',e=>{const p=relative(e);zoom(1.7,p.x,p.y)});
+    button(bar,'−',()=>zoom(1/1.35)).setAttribute('aria-label','缩小流程图');
+    button(bar,'＋',()=>zoom(1.35)).setAttribute('aria-label','放大流程图');
+    button(bar,'适应窗口',fit);
+    const full=button(bar,'全屏',()=>{if(diagramOverlay)closeDiagram();else expand()},'primary');
+    node('small','双指缩放 · 单指拖动 · 双击放大',shell,'diagram-help');
+    if(g.unparsed?.length)note(parent,'有 '+g.unparsed.length+' 行未转换，请查看原图文本。');
+    function expand(){
+        const anchor=document.createComment('diagram-position');shell.before(anchor);
+        const saved={scale,x,y,fitMode,oldWidth,oldHeight};
+        const overlay=node('div',null,document.body,'diagram-fullscreen');overlay.setAttribute('role','dialog');overlay.setAttribute('aria-label','全屏工艺流程图');
+        const title=node('div',null,overlay,'diagram-full-title');node('strong','工艺流程图',title);button(title,'关闭 ×',closeDiagram);
+        overlay.appendChild(shell);diagramOverlay=overlay;full.textContent='退出全屏';document.body.classList.add('diagram-open');fit();
+        diagramClose=()=>{anchor.replaceWith(shell);overlay.remove();diagramOverlay=null;diagramClose=null;document.body.classList.remove('diagram-open');full.textContent='全屏';scale=saved.scale;x=saved.x;y=saved.y;fitMode=saved.fitMode;oldWidth=saved.oldWidth;oldHeight=saved.oldHeight;paint();if(fitMode)fit()};
+    }
+    const observer=new ResizeObserver(()=>{const [w,h]=dims();if(w<20||h<20)return;if(!ready||fitMode){fit();return}if(w!==oldWidth||h!==oldHeight){x+=(w-oldWidth)/2;y+=(h-oldHeight)/2;oldWidth=w;oldHeight=h;paint()}});
+    observer.observe(view);requestAnimationFrame(fit);
 }
