@@ -1,4 +1,6 @@
-import sys,tempfile
+import sys,tempfile,json,threading,urllib.request,urllib.parse
+from http.server import ThreadingHTTPServer
+from workbench import make_handler
 from pathlib import Path
 from app import connect
 from market_tags import search,evidence,export_csv
@@ -23,6 +25,14 @@ with connect(sys.argv[1]) as c:
             p=search(c,w,selected=['版本匹配 / 本版本方向可推广调查'],version=v['id'])
             assert p['total']>50
             assert search(c,w,selected=['商务条件 / 已服务客户'])['total']==1
+    server=ThreadingHTTPServer(('127.0.0.1',0),make_handler(sys.argv[1]));thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+    try:
+        base='http://127.0.0.1:'+str(server.server_port)
+        query=urllib.parse.urlencode([('tag','水样类型 / 高盐废水'),('tag','推广方向 / 高盐膜浓缩'),('mode','all')])
+        http_result=json.load(urllib.request.urlopen(base+'/work/tag-search?'+query,timeout=30))
+        assert http_result['total']==q['total']
+        assert '水样类型' in urllib.request.urlopen(base+'/work/tag-export?'+query,timeout=30).read().decode('utf-8-sig')
+    finally:server.shutdown();server.server_close();thread.join()
     print('B0013 tags assignments',c.execute('SELECT count(*) FROM market_tag_assignments').fetchone()[0],'subject-tags',c.execute('SELECT count(*) FROM v_market_subject_tags').fetchone()[0],'labels',len(a['facets']))
     for f in a['facets']:
         if f['group']=='水样类型':print(f['name'],f['count'],f['supported'],f['inferred'])
