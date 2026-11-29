@@ -14,6 +14,7 @@ from decision import action_cards,report,cost_compare
 from solutions import solutions,save_solution,get_solution,scan,customer_queue,compare_cost,timing,upgrades,SALTS,PROCESSES,COSTS
 from development import salt_leads,review_cards,handoff,export_reviews
 from market_pools import market_pools,pool_csv,pool_handoff,LABELS
+from market_tags import search as tag_search,evidence as tag_evidence,export_csv as tag_csv
 ROOT=Path(__file__).resolve().parent
 def browse(c,q='',province='',direction='',owner='',queue='',limit=40,offset=0,prefer_private=True,prefer_channels=True):
     where=[];args=[]
@@ -54,6 +55,7 @@ def full_detail(c,sid):
     d=detail(c,sid)
     if d is None:return None
     for key,query in {
+      'tags':'SELECT * FROM v_market_subject_tags WHERE site_id=? ORDER BY tag_group,tag_name',
       'directions':'SELECT * FROM v_workbench_candidates WHERE site_id=? ORDER BY priority_band IS NULL,direction',
       'signals':'SELECT * FROM v_workbench_signal_evidence WHERE site_id=? ORDER BY direction,water_id',
       'equipment':'SELECT * FROM v_workbench_equipment WHERE site_id=?',
@@ -74,6 +76,15 @@ def make_handler(database,workspace=None):
             if not u.path.startswith('/work/'):return super().do_GET()
             try:
                 with connect(database) as c:
+                    if u.path in ('/work/tag-search','/work/tag-export'):
+                        w=open_workspace(workspace) if workspace else None
+                        try:
+                            result=tag_search(c,w,a.get('tag',[]),get('mode','all'),get('basis','all'),get('q'),get('province'),get('version') or None)
+                            if u.path=='/work/tag-export':return self.send(200,('\ufeff'+tag_csv(result)).encode('utf-8'),'text/csv; charset=utf-8')
+                            return self.answer(result)
+                        finally:
+                            if w is not None:w.close()
+                    if u.path=='/work/tag-evidence':return self.answer(tag_evidence(c,get('id')))
                     if u.path=='/work/overview':return self.answer(dict(overview(c),workspace=bool(workspace)))
                     if u.path=='/work/sites':return self.answer(browse(c,get('q'),get('province'),get('direction'),get('owner'),get('queue'),int(get('limit','40')),int(get('offset','0')),get('private','1')=='1',get('channels','1')=='1'))
                     if u.path in ('/work/sales','/work/export','/work/gaps'):
